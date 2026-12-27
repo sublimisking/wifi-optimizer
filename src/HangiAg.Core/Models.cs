@@ -51,7 +51,7 @@ public sealed record Measurement
     public PingStats? Internet { get; init; }
     /// <summary>Ping to the real modem, also when a repeater sits in between.</summary>
     public PingStats? Gateway { get; init; }
-    /// <summary>Ping to a repeater that runs its own network in between. null when there is none.</summary>
+    /// <summary>Ping to a box that runs its own network before the modem: a repeater or a second router. null when there is none.</summary>
     public PingStats? Repeater { get; init; }
     /// <summary>Median ping while the download is running.</summary>
     public double? LoadedPing { get; init; }

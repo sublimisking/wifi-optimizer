@@ -49,6 +49,13 @@ public static class Store
         File.Move(draft, PathOf(UndoFile), overwrite: true);
     }
 
+    /// <summary>The same two, for the session.</summary>
+    public sealed class UndoRecord : IUndoStore
+    {
+        public Dictionary<Guid, Dictionary<string, string>> Load() => LoadUndo();
+        public void Save(Dictionary<Guid, Dictionary<string, string>> originals) => SaveUndo(originals);
+    }
+
     private const string UndoFile = "kart-eski-hali.json";
 
     public static void AddHistory(Measurement m) =>

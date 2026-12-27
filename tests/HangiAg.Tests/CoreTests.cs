@@ -163,7 +163,7 @@ public class AdviceTests
     public void A_fast_first_leg_proves_the_repeater_is_the_slow_part()
     {
         var m = Make.M(ping: 270, modem: 266) with { Repeater = new PingStats(3, 82, 0, 60) };
-        Assert.Contains("güçlendirici ile modem arasında", Text(Make.Ap(), m));
+        Assert.Contains("onunla asıl modem arasında", Text(Make.Ap(), m));
         Assert.Contains("bilgisayar sağlam", string.Join("", Advice.ForHome([m, Make.M(ping: 300, modem: 290)])));
     }
 

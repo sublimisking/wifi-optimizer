@@ -17,7 +17,7 @@ public static class Advice
     }
 
     /// <summary>The computer reaches the repeater quickly, so its own Wi-Fi is fine and the slow part comes after.</summary>
-    private static bool RepeaterLegGood(Measurement m) => m.Repeater is { Median: < 30, LossPct: < 2 };
+    private static bool RepeaterLegGood(Measurement m) => m.Repeater is { Answered: true, Median: < 30, LossPct: < 2 };
 
     public static IReadOnlyList<string> ForNetwork(AccessPoint ap, Measurement m, IReadOnlyList<AccessPoint> all)
     {
@@ -32,9 +32,9 @@ public static class Advice
             tips.Add($"Sinyal zayıf ({m.Rssi} dBm). Bu cihaz bilgisayara uzak kalıyor: yaklaştır ya da daha güçlü çeken bir ağ seç.");
         else if (local == true)
             tips.Add($"Sinyal iyi ama modeme giden yol kötü ({m.Gateway!.Median:0} ms, dalgalanma {m.Gateway.Jitter:0} ms). "
-                + (RepeaterLegGood(m) ? $"Güçlendiriciye kadar sorun yok ({m.Repeater!.Median:0} ms), gecikme güçlendirici ile modem arasında"
+                + (RepeaterLegGood(m) ? $"Aradaki cihaza (güçlendirici ya da ikinci modem) kadar sorun yok ({m.Repeater!.Median:0} ms), gecikme onunla asıl modem arasında"
                     : "Bu bir güçlendiriciyse modemi zayıf alıyor olabilir")
-                + ". Güçlendiriciyi modeme yaklaştır, mümkünse kabloyla bağla.");
+                + ". Kablosuz bağlıysa modeme yaklaştır, mümkünse kabloyla bağla.");
 
         if (m.Internet is { Answered: false })
             tips.Add("Bu ağdan internete hiç yanıt gelmedi. Modemin ya da güçlendiricinin internet bağlantısına bak.");
@@ -68,7 +68,7 @@ public static class Advice
         if (ok.Count == 0) return tips;
         if (ok.Count > 1 && ok.All(m => LocalPathBad(m) == true))
             tips.Add(ok.Any(RepeaterLegGood)
-                ? "Bütün ağlarda modeme giden yol kötü, ama bilgisayarın güçlendiriciye bağlantısı iyi. Yani bilgisayar sağlam, darboğaz modemin kablosuz tarafında: modemi yeniden başlat, 2,4 GHz kanalını değiştir, güçlendiriciyi kabloyla bağla."
+                ? "Bütün ağlarda modeme giden yol kötü, ama bilgisayarın aradaki cihaza bağlantısı iyi. Yani bilgisayar sağlam, darboğaz modemin kablosuz tarafında: modemi yeniden başlat, 2,4 GHz kanalını değiştir, güçlendiriciyi kabloyla bağla."
                 : "Ölçülen bütün ağlarda modeme giden yol kötü. Sorun bilgisayarın Wi-Fi kartında da olabilir: sürücüsünü güncelle, bilgisayarın yerini değiştirip tekrar ölç.");
         if (ok.All(m => Scoring.For(Usage.Game, m).Grade == Grade.Bad))
             tips.Add("Hiçbir ağ oyun için uygun değil. En kesin çözüm bilgisayara kablo çekmek; olmuyorsa güçlendiricileri kabloyla ya da bir mesh sistemiyle bağlamak.");

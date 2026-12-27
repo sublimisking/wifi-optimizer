@@ -14,7 +14,8 @@ Exe: `dotnet publish src/HangiAg -c Release -r win-x64 --self-contained false -p
 - Gerçek ağ adı, modem adresi ya da şifre repoya girmez, testlerde uydurma adlar kullanılır.
 - Yönetici yardımcısı (`CardSettings`) yalnız `Known` listesindeki ayarları yazar. Listeye serbest metin alan ayar eklenmez.
 - Bilgisayarda indirme varken alınan ölçümle ayar tutulmaz, teşhis yazılmaz.
-- Her hata ve iptal yolu başlangıçtaki ağa döner. Bu davranışın testi silinmez.
+- Başlangıç ağı ve değişen kart ayarları yalnız `NetworkSession` içinde tutulur ve orada geri alınır. Pencere geri dönüş kararı vermez, sonucu gösterir.
+- Her hata ve iptal yolu başlangıca döner. Bu davranışın testleri silinmez.
 - Ölçülemeyen değer `null` kalır, 0 gösterilmez.
 - `netsh` çıktısı okunmaz, dili Windows'a göre değişir.
 - Ölçüm ve bağlantı kodu değişince gerçek ağda da dene. İlk sürümün hataları testlerde görünmedi.

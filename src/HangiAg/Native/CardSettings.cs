@@ -106,6 +106,11 @@ public sealed partial class ElevatedTuner(Guid card, WindowsWifi wifi) : ITuner,
     private NamedPipeServerStream? _pipe;
     private StreamReader? _reader;
     private StreamWriter? _writer;
+    private bool _lost;
+
+    public Guid Card => card;
+
+    public IReadOnlyList<Tweak> Options(AccessPoint ap) => CardSettings.Options(card, ap);
 
     /// <summary>False when the user said no to the Windows question.</summary>
     public async Task<bool> StartAsync(CancellationToken ct)
@@ -136,15 +141,16 @@ public sealed partial class ElevatedTuner(Guid card, WindowsWifi wifi) : ITuner,
         return true;
     }
 
-    public async Task ApplyAsync(string keyword, string value, CancellationToken ct)
+    public async Task ApplyAsync(string keyword, string value)
     {
         if (_writer is null || _reader is null) throw new InvalidOperationException("Yönetici izni alınmadı.");
+        if (_lost) throw new InvalidOperationException("Yönetici yardımcısı yanıt vermiyor.");
+        _lost = true; // stays so on a timeout, otherwise a late answer would be read as the next one's
         await _writer.WriteLineAsync($"{keyword} {value}");
-        // Not cancellable: walking away halfway would leave the answer of this change to the next one.
-        var answer = await _reader.ReadLineAsync(CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(45), CancellationToken.None);
+        var answer = await _reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(45));
+        _lost = answer is null;
         if (answer != "ok") throw new InvalidOperationException("Windows bu kart ayarını değiştirmedi.");
         await wifi.WaitForCardAsync(TimeSpan.FromSeconds(20));
-        ct.ThrowIfCancellationRequested();
     }
 
     public void Dispose() => _pipe?.Dispose();

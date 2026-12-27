@@ -10,7 +10,7 @@ dotnet publish src/HangiAg -c Release -r win-x64 --self-contained false -p:Publi
 
 ## Ne yapıyor
 
-**Yalnız ölç** ağları gezer; ping, dalgalanma, paket kaybı, indirme ve yüklemeyi ölçer, sonra oyun, oyun indirme, film ya da genel kullanım için en iyisine bağlanır. Üstteki çizgi yolun hangi parçasının yavaş olduğunu gösterir: bilgisayar, güçlendirici, modem, internet.
+**Yalnız ölç** ağları gezer; ping, dalgalanma, paket kaybı, indirme ve yüklemeyi ölçer, sonra oyun, oyun indirme, film ya da genel kullanım için en iyisine bağlanır. Üstteki çizgi yolun hangi parçasının yavaş olduğunu gösterir: bilgisayar, varsa aradaki cihaz (güçlendirici ya da ikinci modem), modem, internet.
 
 **Optimize et** bunlara ek olarak Wi-Fi kartının birkaç ayarını tek tek dener. İki ölçümde de işe yarayan ayar kalır, yaramayan geri alınır. Eski ayarlara tek düğmeyle dönülür.
 
@@ -42,4 +42,4 @@ Uygulama normal yetkiyle çalışır. Yalnız kart ayarı değişirken Windows i
 
 ## Yapay zekâ
 
-Kodu ve testleri Claude Code ile yazdım. Ne ölçüleceğine, işlerin ayrı notlanmasına ve ekrana ben karar verdim. Ajanın uyduğu kurallar [AGENTS.md](AGENTS.md) dosyasında. Yayından önce kodu başka bir model (GPT-6.3 Astra) denetledi ve reddetti. En ciddi bulgusu, optimize yarıda kesilince bilgisayarın başladığı ağa dönmemesiydi. Bulguları düzeltip testlerini ekledim. Testler yeşilken gerçek ağdaki ilk deneme, hız testinin hiç bağlanamadığını ve bunu 0 diye gösterdiğini ortaya çıkardı. O günden beri ölçüm kodu değişince gerçek ağda da deniyorum.
+Kodu ve testleri Claude Code ile yazdım. Ne ölçüleceğine, işlerin ayrı notlanmasına ve ekrana ben karar verdim. Ajanın uyduğu kurallar [AGENTS.md](AGENTS.md) dosyasında. Yayından önce kodu başka bir model (GPT-6.3 Astra) iki kez denetledi, ikisinde de reddetti. En ciddi bulgusu, optimize yarıda kesilince bilgisayarın başladığı ağa dönmemesiydi. Yamalar yetmeyince geri dönüşün tamamını tek bir sınıfa (`NetworkSession`) topladım. Bulduğu durumların çoğu şimdi test. Testler yeşilken gerçek ağdaki ilk deneme, hız testinin hiç bağlanamadığını ve bunu 0 diye gösterdiğini ortaya çıkardı. O günden beri ölçüm kodu değişince gerçek ağda da deniyorum.
