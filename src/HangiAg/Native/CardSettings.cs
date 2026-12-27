@@ -33,7 +33,8 @@ public static class CardSettings
         if (key is null) return [];
         return [.. Known.Where(k => !k.Only24 || ap.FreqMhz < 4900)
             .Select(k => (k, now: key.GetValue(k.Keyword) as string))
-            .Where(x => x.now is not null && x.now != x.k.Value && Valid(key, x.k.Keyword, x.k.Value))
+            .Where(x => x.now is not null && x.now != x.k.Value && Valid(key, x.k.Keyword, x.k.Value)
+                && Valid(key, x.k.Keyword, x.now)) // what cannot be put back is not touched
             .Select(x => new Tweak(x.k.Keyword, x.now!, x.k.Value, x.k.Label))];
     }
 
@@ -105,8 +106,6 @@ public sealed partial class ElevatedTuner(Guid card, WindowsWifi wifi) : ITuner,
     private NamedPipeServerStream? _pipe;
     private StreamReader? _reader;
     private StreamWriter? _writer;
-
-    public IReadOnlyList<Tweak> Options(AccessPoint ap) => CardSettings.Options(card, ap);
 
     /// <summary>False when the user said no to the Windows question.</summary>
     public async Task<bool> StartAsync(CancellationToken ct)

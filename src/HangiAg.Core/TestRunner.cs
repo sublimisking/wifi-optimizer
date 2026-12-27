@@ -4,6 +4,7 @@ public sealed record Link(string Profile, string Ssid, string Bssid, int Signal,
 
 public interface IWifi
 {
+    /// <summary>null when not connected. Throws when Windows cannot tell: without an origin there is no way back.</summary>
     Link? Current();
     /// <summary>bssid null means "any radio of this profile". False when it did not connect in time.</summary>
     Task<bool> ConnectAsync(string profile, string? bssid, CancellationToken ct);
@@ -52,13 +53,15 @@ public sealed class TestRunner(IWifi wifi, IMeter meter)
             if (best != null)
             {
                 step.Report($"En iyisine bağlanılıyor: {best.Name}");
-                settled = await ConnectAsync(order.First(a => a.Bssid == best.Bssid), ct);
+                var there = await ConnectAsync(order.First(a => a.Bssid == best.Bssid), ct);
+                ct.ThrowIfCancellationRequested(); // stopped at the last moment still means: go back
+                settled = there;
             }
             return new RunResult([.. results.Values], best, settled);
         }
         finally
         {
-            if (!settled && origin != null) await GoBackAsync(origin, step);
+            if (!settled && origin != null) await ReturnAsync(origin, step);
         }
     }
 
@@ -90,18 +93,16 @@ public sealed class TestRunner(IWifi wifi, IMeter meter)
         return false;
     }
 
-    private async Task GoBackAsync(Link origin, IProgress<string> step)
+    /// <summary>True only when the computer really is back on that network.</summary>
+    public async Task<bool> ReturnAsync(Link origin, IProgress<string> step)
     {
         step.Report($"Eski ağa dönülüyor: {origin.Ssid}");
-        try
+        foreach (var bssid in new[] { origin.Bssid, null, null })
         {
-            if (!await wifi.ConnectAsync(origin.Profile, origin.Bssid, CancellationToken.None))
-                await wifi.ConnectAsync(origin.Profile, null, CancellationToken.None);
+            try { if (await wifi.ConnectAsync(origin.Profile, bssid, CancellationToken.None)) return true; }
+            catch (Exception) { await Task.Delay(500); } // the card may be busy for a moment, try the next way
         }
-        catch (Exception e)
-        {
-            step.Report($"Eski ağa dönülemedi: {e.Message}");
-        }
+        return false;
     }
 
     /// <summary>The first two when they are within 10 percent, otherwise nothing. Two bad ones are not worth the wait.</summary>

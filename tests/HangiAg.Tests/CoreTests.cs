@@ -81,6 +81,24 @@ public class PingStatsTests
     }
 
     [Fact]
+    public void Losing_everything_invents_no_latency()
+    {
+        var dead = Make.M() with { Internet = PingStats.From([null, null]), LoadedPing = null };
+        Assert.Null(dead.LoadIncrease);
+        Assert.Null(Advice.LocalPathBad(dead));
+        Assert.Equal((0, Grade.Bad), (Scoring.For(Usage.Game, dead).Score, Scoring.For(Usage.Game, dead).Grade));
+        Assert.Equal(20, Measurement.Merge(dead, Make.M(ping: 20)).Internet!.Median);
+    }
+
+    [Fact]
+    public void A_clean_second_run_does_not_wash_a_dirty_first_one()
+    {
+        var dirty = Make.M() with { BackgroundMbps = 25 };
+        Assert.True(Measurement.Merge(dirty, Make.M()).Busy);
+        Assert.True(Measurement.Merge(Make.M(), dirty).Busy);
+    }
+
+    [Fact]
     public void All_lost_is_the_worst_case_and_no_samples_is_nothing()
     {
         Assert.Equal(100, PingStats.From([null, null])!.LossPct);
@@ -110,6 +128,10 @@ public class RadioTests
         Assert.Equal(((int?)null, (int?)null), Radio.BssLoad([11, 200, 1]));
         Assert.Equal(((int?)null, (int?)null), Radio.BssLoad([]));
     }
+
+    [Fact]
+    public void A_network_name_cannot_play_tricks_on_the_screen() =>
+        Assert.Equal("Ev\uFFFDAğı\uFFFD", Radio.DisplayName("Ev\nAğı\u202E"));
 
     [Fact]
     public void Crowding_lowers_the_estimate() =>

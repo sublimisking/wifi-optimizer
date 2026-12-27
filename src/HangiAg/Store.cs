@@ -9,8 +9,6 @@ public sealed class Settings
     public Usage Usage { get; set; } = Usage.Game;
     /// <summary>Radios the user unticked.</summary>
     public HashSet<string> Skipped { get; set; } = [];
-    /// <summary>Card settings as they were before this app changed them.</summary>
-    public Dictionary<string, string> Undo { get; set; } = [];
 }
 
 /// <summary>Settings, history and log. All of it stays in this folder on this computer.</summary>
@@ -28,6 +26,30 @@ public static class Store
     }
 
     public static void Save(Settings s) => Try(() => File.WriteAllText(PathOf("ayarlar.json"), JsonSerializer.Serialize(s)));
+
+    /// <summary>
+    /// Original settings of every card this app changed. Throws when the file exists but cannot be read,
+    /// because "nothing to undo" would then be a lie.
+    /// </summary>
+    public static Dictionary<Guid, Dictionary<string, string>> LoadUndo() =>
+        File.Exists(PathOf(UndoFile))
+            ? JsonSerializer.Deserialize<Dictionary<Guid, Dictionary<string, string>>>(File.ReadAllText(PathOf(UndoFile))) ?? []
+            : [];
+
+    /// <summary>Throws when it cannot be written: no card setting may change without a way back on disk.</summary>
+    public static void SaveUndo(Dictionary<Guid, Dictionary<string, string>> undo)
+    {
+        Directory.CreateDirectory(Folder);
+        var draft = PathOf(UndoFile) + ".yeni";
+        using (var file = new FileStream(draft, FileMode.Create))
+        {
+            JsonSerializer.Serialize(file, undo);
+            file.Flush(flushToDisk: true);
+        }
+        File.Move(draft, PathOf(UndoFile), overwrite: true);
+    }
+
+    private const string UndoFile = "kart-eski-hali.json";
 
     public static void AddHistory(Measurement m) =>
         Try(() => File.AppendAllText(PathOf("gecmis.jsonl"), JsonSerializer.Serialize(m) + "\n"));

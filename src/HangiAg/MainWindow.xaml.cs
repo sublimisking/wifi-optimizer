@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private readonly Settings _settings = Store.LoadSettings();
     private readonly List<Measurement> _history = Store.LoadHistory();
     private readonly Dictionary<string, Measurement> _results = [];
+    private Dictionary<Guid, Dictionary<string, string>>? _undo = [];
     private Wlan? _wlan;
     private WindowsWifi? _wifi;
     private IReadOnlyList<AccessPoint> _all = [];
@@ -34,7 +35,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _run;
     private TaskCompletionSource<BusyChoice>? _busyAnswer;
     private TrafficReport? _traffic;
-    private bool _busy, _rendering, _closeWhenDone;
+    private bool _busy, _rendering, _closeWhenDone, _undoing;
 
     public MainWindow()
     {
@@ -45,6 +46,12 @@ public partial class MainWindow : Window
             _ = DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 20, ref dark, 4);
         };
         foreach (RadioButton b in UsagePanel.Children) b.IsChecked = (string)b.Tag == _settings.Usage.ToString();
+        try { _undo = Store.LoadUndo(); }
+        catch (Exception e)
+        {
+            _undo = null;
+            Store.Log("Eski kart ayarları okunamadı: " + e.Message);
+        }
         Loaded += async (_, _) => await OpenAsync();
     }
 
@@ -140,11 +147,14 @@ public partial class MainWindow : Window
 
         SetBusy(true);
         using var run = _run = new CancellationTokenSource();
+        Link? origin = null;
+        TestRunner? runner = null;
         StopButton.IsEnabled = true;
         StopButton.Visibility = Visibility.Visible;
         MeasureButton.Visibility = OptimizeButton.Visibility = Visibility.Collapsed;
         try
         {
+            origin = _wifi.Current();
             if (await QuietLineAsync(run.Token) == BusyChoice.Cancel) throw new OperationCanceledException();
             _results.Clear();
             _trials = [];
@@ -154,7 +164,7 @@ public partial class MainWindow : Window
 
             var title = "Ölçülüyor";
             var step = new Progress<string>(s => { if (_run is { IsCancellationRequested: false }) Status(title, s); });
-            var runner = new TestRunner(_wifi, new Meter(_wifi, r => new WindowsPinger(r), WifiHttp.Create));
+            runner = new TestRunner(_wifi, new Meter(_wifi, r => new WindowsPinger(r), WifiHttp.Create));
             runner.Started += (ap, i, n) => Dispatcher.Invoke(() =>
             {
                 title = $"{i}/{n} ölçülüyor: {ap.Name}";
@@ -170,14 +180,14 @@ public partial class MainWindow : Window
             if (result.Best is null)
             {
                 Finish();
-                Status("Hiçbir ağ ölçülemedi", "Başladığın ağa dönüldü. Bir ağa tıklayınca sebebini görürsün.");
+                Status("Hiçbir ağ ölçülemedi", BackOn(origin) + " Bir ağa tıklayınca sebebini görürsün.");
                 return;
             }
             _selected = result.Best.Bssid;
             if (!result.Connected)
             {
                 Finish();
-                Status($"En iyisi {result.Best.Name}, ama bağlanılamadı", "Başladığın ağa dönüldü.");
+                Status($"En iyisi {result.Best.Name}, ama bağlanılamadı", BackOn(origin));
                 return;
             }
             if (optimize)
@@ -189,15 +199,18 @@ public partial class MainWindow : Window
             Finish();
             Summary();
         }
-        catch (OperationCanceledException)
-        {
-            Finish();
-            Status("Durduruldu", Here());
-        }
         catch (Exception ex)
         {
+            // Optimizing may already have settled on the best network, so the way back is not the runner's job alone.
+            if (runner != null && origin != null)
+                await Task.Run(() => runner.ReturnAsync(origin, new Progress<string>()));
             Finish();
-            Problem(ex);
+            if (ex is OperationCanceledException) Status("Durduruldu", BackOn(origin));
+            else
+            {
+                Problem(ex);
+                StatusSub.Text += " " + BackOn(origin);
+            }
         }
         finally
         {
@@ -216,6 +229,12 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Says what is true now, not what was tried.</summary>
+    private string BackOn(Link? origin) =>
+        origin is null ? Here()
+        : _current?.Ssid == origin.Ssid ? $"Başladığın ağdasın: {origin.Ssid}."
+        : $"Başladığın ağa ({origin.Ssid}) dönülemedi, Windows'tan bağlan. {Here()}";
+
     private void Keep(Measurement m)
     {
         _results[m.Bssid] = m;
@@ -230,56 +249,86 @@ public partial class MainWindow : Window
         TestRunner runner, AccessPoint best, Measurement baseline, Usage usage, IProgress<string> step, CancellationToken ct)
     {
         if (baseline.Busy) return ["Arka planda indirme varken kart ayarı denenmedi. Sonucu ayırt edilemezdi."];
-        using var tuner = new ElevatedTuner(_wlan!.Card, _wifi!);
-        var options = tuner.Options(best);
+        if (_undo is null) return [UndoUnreadable];
+        var card = _wlan!.Card;
+        using var tuner = new ElevatedTuner(card, _wifi!);
+        var options = CardSettings.Options(card, best);
         if (options.Count == 0) return ["Denenecek bir şey kalmadı, kartın bilinen ayarları zaten iyi durumda."];
         Status("Windows izin isteyecek", "Kart ayarlarını yalnız yönetici değiştirebilir. İşe yaramayan ayar geri alınır.");
         if (!await tuner.StartAsync(ct)) return ["Yönetici izni verilmedi, kart ayarlarına dokunulmadı."];
 
         // Written down before the first change, so "undo" survives even a crash.
-        var before = _settings.Undo.Keys.ToHashSet();
-        foreach (var o in options) _settings.Undo.TryAdd(o.Keyword, o.Old);
-        Store.Save(_settings);
+        // If it cannot be written this throws, and nothing gets changed.
+        var known = _undo.TryGetValue(card, out var originals) ? originals : _undo[card] = [];
+        var before = known.Keys.ToHashSet();
+        foreach (var o in options) known.TryAdd(o.Keyword, o.Old);
+        Store.SaveUndo(_undo);
 
         var optimizer = new Optimizer(runner, tuner);
         optimizer.Measured += m => Dispatcher.Invoke(() => Keep(m));
-        var trials = await Task.Run(() => optimizer.RunAsync(best, baseline, usage, step, ct));
-        foreach (var (o, t) in options.Zip(trials))
-            if (!t.Kept && !before.Contains(o.Keyword)) _settings.Undo.Remove(o.Keyword);
-        Store.Save(_settings);
+        var trials = await Task.Run(() => optimizer.RunAsync(best, options, baseline, usage, step, ct));
+        foreach (var t in trials)
+            if (!t.Kept && !before.Contains(t.Keyword)) known.Remove(t.Keyword);
+        if (known.Count == 0) _undo.Remove(card);
+        Store.SaveUndo(_undo);
         return [.. trials.Select(t => t.Kept
             ? $"{t.Label}: {t.Before.Score} puandan {t.After!.Score} puana çıktı, tutuldu."
             : $"{t.Label}: işe yaramadı, geri alındı. {t.Note}".TrimEnd())];
     }
 
+    private const string UndoUnreadable =
+        "Eski kart ayarlarının kaydı okunamadı, bu yüzden kart ayarlarına dokunulmuyor. Kayıt: %LOCALAPPDATA%\\HangiAg\\kart-eski-hali.json";
+
     private async void OnUndo(object sender, RoutedEventArgs e)
     {
-        if (_busy || _wlan is null || _wifi is null) return;
+        if (_busy || _undo is null || _wifi is null) return;
         SetBusy(true);
+        _undoing = true;
         Status("Eski kart ayarlarına dönülüyor", "Windows izin isteyecek, bağlantın kısa süre kesilecek.");
-        try
+        var origin = _current;
+        var refused = false;
+        foreach (var (card, originals) in _undo.ToList())
         {
-            using var tuner = new ElevatedTuner(_wlan.Card, _wifi);
-            if (await tuner.StartAsync(CancellationToken.None))
+            using var tuner = new ElevatedTuner(card, _wifi);
+            try
             {
-                foreach (var (keyword, value) in _settings.Undo.ToList())
+                if (!await tuner.StartAsync(CancellationToken.None))
+                {
+                    refused = true;
+                    continue;
+                }
+            }
+            catch (Exception ex)
+            {
+                Store.Log(ex.ToString());
+                continue;
+            }
+            foreach (var (keyword, value) in originals.ToList())
+            {
+                try
                 {
                     await tuner.ApplyAsync(keyword, value, CancellationToken.None);
-                    _settings.Undo.Remove(keyword);
-                    Store.Save(_settings);
+                    originals.Remove(keyword);
+                    if (originals.Count == 0) _undo.Remove(card);
+                    Store.SaveUndo(_undo);
                 }
-                _trials = [];
-                Status("Kart ayarları eski halinde", "Bağlantı birazdan geri gelir.");
+                catch (Exception ex)
+                {
+                    Store.Log(ex.ToString()); // keep going: the others can still be put back
+                }
             }
-            else Status("Ayarlar değişmedi", "Yönetici izni verilmedi.");
         }
-        catch (Exception ex)
-        {
-            Problem(ex);
-        }
+        if (origin != null) await Task.Run(() => new TestRunner(_wifi, new Meter(_wifi, r => new WindowsPinger(r), WifiHttp.Create)).ReturnAsync(origin, new Progress<string>()));
         ReadCurrent();
+        _trials = [];
+        var left = _undo.Sum(c => c.Value.Count);
+        if (left == 0) Status("Kart ayarları eski halinde", BackOn(origin));
+        else if (refused) Status("Ayarlar değişmedi", "Yönetici izni verilmedi.");
+        else Status($"{left} kart ayarı geri alınamadı", "Kayıtları duruyor, yeniden deneyebilirsin. " + BackOn(origin));
+        _undoing = false;
         SetBusy(false);
         Render();
+        if (_closeWhenDone) Close();
     }
 
     // -- Downloads on this computer ---------------------------------------------------
@@ -312,7 +361,7 @@ public partial class MainWindow : Window
     {
         if (_traffic is not { Program: not null } t) return;
         BusyClose.IsEnabled = false;
-        var asked = Traffic.AskToClose(t.Pid);
+        var asked = Traffic.AskToClose(t);
         BusyText.Text = asked ? "Kapanması bekleniyor." : "Program kapanma isteğini almadı. Kendin kapat ya da indirmeyi duraklat, sonra devam et.";
         if (asked) await Task.Delay(6000);
         BusyClose.IsEnabled = true;
@@ -392,6 +441,11 @@ public partial class MainWindow : Window
             _closeWhenDone = true;
             OnStop(this, new RoutedEventArgs());
         }
+        else if (_undoing)
+        {
+            e.Cancel = true; // half the settings back would be worse than waiting a moment
+            _closeWhenDone = true;
+        }
         base.OnClosing(e);
     }
 
@@ -462,7 +516,7 @@ public partial class MainWindow : Window
         var others = _all.Where(a => !a.Saved).Select(a => a.Ssid).Distinct().Order().ToList();
         OthersText.Text = others.Count == 0 ? "" :
             $"Windows'ta kayıtlı olmayanlar: {string.Join(", ", others)}. Biri seninse Windows'tan bir kez bağlan, sonra yeniden tara.";
-        UndoButton.Visibility = _settings.Undo.Count > 0 && _run is null ? Visibility.Visible : Visibility.Collapsed;
+        UndoButton.Visibility = _undo is { Count: > 0 } && _run is null ? Visibility.Visible : Visibility.Collapsed;
         RenderPath();
         RenderRadar();
         RenderDetail();
@@ -492,8 +546,8 @@ public partial class MainWindow : Window
         var ok = m is { Error: null } ? m : null;
         var stops = new List<(string Name, string Sub)> { ("Bilgisayar", a is null ? "" : $"sinyal %{a.Signal}") };
         var legs = new List<double?>();
-        var total = ok?.Internet?.Median;
-        var modem = ok?.Gateway is { LossPct: < 100 } g && (total is null || g.Median <= total + 5) ? g.Median : (double?)null;
+        var total = ok?.Internet is { Answered: true } net ? net.Median : (double?)null;
+        var modem = ok?.Gateway is { Answered: true } g && (total is null || g.Median <= total + 5) ? g.Median : (double?)null;
         if (ok?.Repeater is { } r)
         {
             stops.Add(("Güçlendirici", a!.Ssid));
@@ -628,8 +682,8 @@ public partial class MainWindow : Window
         var link = here ? (Down: _current!.LinkDown, Up: _current.LinkUp) : (Down: ok?.LinkDown ?? 0, Up: ok?.LinkUp ?? 0);
         Cards.ItemsSource = new List<Card>
         {
-            new("Ping", ok?.Internet is { } p ? $"{p.Median:0} ms" : "-", "Tepki süresi"),
-            new("Dalgalanma", ok?.Internet is { } j ? $"{j.Jitter:0} ms" : "-", "Yüksekse oyun takılır"),
+            new("Ping", ok?.Internet is { } p ? p.Answered ? $"{p.Median:0} ms" : "Yanıt yok" : "-", "Tepki süresi"),
+            new("Dalgalanma", ok?.Internet is { Answered: true } j ? $"{j.Jitter:0} ms" : "-", "Yüksekse oyun takılır"),
             new("Paket kaybı", ok?.Internet is { } l ? $"%{l.LossPct:0.#}" : "-", "Sıfır olmalı"),
             new("Yük altında ping", ok?.LoadIncrease is { } inc ? $"+{inc:0} ms" : "-", "İndirme sürerken artış"),
             new("İndirme", ok?.Down is { } d ? $"{Mbit(d)} Mbit/s" : "-", ok?.Down is { } w ? $"En kötü anda {Mbit(w.WorstSecond)}" : "Oyun yükleme, film"),
@@ -642,6 +696,7 @@ public partial class MainWindow : Window
 
         Tips.ItemsSource = m is null ? ["Önce ölç. Sonra burada bu ağa özel tavsiye çıkar."]
             : Advice.ForNetwork(a, m, _all).Concat(_run is null ? Advice.ForHome(_results.Values) : []).ToList();
+        if (_undo is null && _trials.Count == 0) _trials = [UndoUnreadable];
         Trials.ItemsSource = _trials;
         TrialBox.Visibility = _trials.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 

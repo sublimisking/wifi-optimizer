@@ -43,7 +43,13 @@ public sealed class WindowsWifi(Wlan wlan) : IWifi, ILinkInfo
 
     public async Task<bool> ConnectAsync(string profile, string? bssid, CancellationToken ct)
     {
-        bool There() => wlan.Current() is { } l && (bssid is null ? l.Profile == profile : l.Bssid == bssid);
+        Link? Now()
+        {
+            try { return wlan.Current(); }
+            catch (WlanException e) when (!e.LocationDenied) { return null; } // happens while the card switches
+        }
+        bool There() => Now() is { } l && (bssid is null ? l.Profile == profile : l.Bssid == bssid);
+        ct.ThrowIfCancellationRequested();
         if (There()) return true;
         wlan.Connect(profile, bssid);
         var clock = Stopwatch.StartNew();
@@ -53,7 +59,7 @@ public sealed class WindowsWifi(Wlan wlan) : IWifi, ILinkInfo
             await Task.Delay(250, ct);
             if (There()) return true;
             // Settled on the other radio of the same network, twice: Windows has made up its mind.
-            if (again && clock.Elapsed > TimeSpan.FromSeconds(11) && wlan.Current() != null) return false;
+            if (again && clock.Elapsed > TimeSpan.FromSeconds(11) && Now() != null) return false;
             if (again || clock.Elapsed < TimeSpan.FromSeconds(6)) continue;
             // Windows sometimes calls a network it has just listed "not available". A fresh scan can bring it back.
             again = true;

@@ -12,7 +12,7 @@ public static class Advice
     public static bool? LocalPathBad(Measurement m)
     {
         if (m.Gateway is not { } g || m.Internet is not { } i) return null;
-        if (g.LossPct >= 100 || g.Median > i.Median + 5) return null;
+        if (!g.Answered || !i.Answered || g.Median > i.Median + 5) return null;
         return g.Median > 30 || g.Jitter > 25 || g.LossPct > 2;
     }
 
@@ -36,6 +36,9 @@ public static class Advice
                     : "Bu bir güçlendiriciyse modemi zayıf alıyor olabilir")
                 + ". Güçlendiriciyi modeme yaklaştır, mümkünse kabloyla bağla.");
 
+        if (m.Internet is { Answered: false })
+            tips.Add("Bu ağdan internete hiç yanıt gelmedi. Modemin ya da güçlendiricinin internet bağlantısına bak.");
+
         if (local == false && (m.Internet!.Median > 90 || m.Internet.Jitter > 40 || m.Internet.LossPct > 2))
             tips.Add($"Evin içi iyi ({m.Gateway!.Median:0} ms) ama internet yavaş yanıt veriyor. Sorun hatta ya da o an hattı dolduran bir cihazda olabilir.");
 
@@ -46,7 +49,7 @@ public static class Advice
         {
             var fast = all.Where(a => a.Ssid == ap.Ssid && a.FreqMhz >= 4900 && a.Signal >= 45).MaxBy(a => a.Signal);
             if (fast != null)
-                tips.Add($"Aynı ağın 5 GHz yayını da çekiyor (sinyal %{fast.Signal}). Genelde daha hızlı ve sakindir.");
+                tips.Add($"Aynı ağın {fast.Band} yayını da çekiyor (sinyal %{fast.Signal}). Genelde daha hızlı ve sakindir.");
 
             var overlap = Radio.Overlapping(ap, all);
             var calm = Radio.CalmestChannel(all);

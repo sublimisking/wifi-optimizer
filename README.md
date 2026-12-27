@@ -38,8 +38,8 @@ Bilgisayarda arkada bir indirme varsa ölçümden önce durup haber verir.
 
 Ayarlar, geçmiş ve günlük `%LOCALAPPDATA%\HangiAg` klasöründe kalıyor. Dışarıya ping ve Cloudflare hız testi trafiği gidiyor, ağ adı gitmiyor. Modem adresi, şifre ya da başka bir ev bilgisi kodda yok.
 
-Uygulama normal yetkiyle çalışır. Yalnız kart ayarı değişirken Windows izin ister ve ayrı bir yardımcı açılır. Bu yardımcı dört ayar adı ve tek haneli değer dışında bir şey kabul etmiyor.
+Uygulama normal yetkiyle çalışır. Yalnız kart ayarı değişirken Windows izin ister ve ayrı bir yardımcı açılır. Bu yardımcı dört ayar adı ve tek haneli değer dışında bir şey kabul etmiyor. Eski ayarlar değişiklikten önce diske yazılır, yazılamazsa kart ayarına dokunulmaz. Yardımcı aynı exe olduğu için exe'yi başkasının değiştirebileceği bir klasöre koyma.
 
 ## Yapay zekâ
 
-Kodu ve testleri Claude Code ile yazdım. Ne ölçüleceğine, işlerin ayrı notlanmasına ve ekrana ben karar verdim. Ajanın uyduğu kurallar [AGENTS.md](AGENTS.md) dosyasında. Testler yeşilken gerçek ağdaki ilk deneme, hız testinin hiç bağlanamadığını ve bunu 0 diye gösterdiğini ortaya çıkardı. O günden beri ölçüm kodu değişince gerçek ağda da deniyorum.
+Kodu ve testleri Claude Code ile yazdım. Ne ölçüleceğine, işlerin ayrı notlanmasına ve ekrana ben karar verdim. Ajanın uyduğu kurallar [AGENTS.md](AGENTS.md) dosyasında. Yayından önce kodu başka bir model (GPT-6.3 Astra) denetledi ve reddetti. En ciddi bulgusu, optimize yarıda kesilince bilgisayarın başladığı ağa dönmemesiydi. Bulguları düzeltip testlerini ekledim. Testler yeşilken gerçek ağdaki ilk deneme, hız testinin hiç bağlanamadığını ve bunu 0 diye gösterdiğini ortaya çıkardı. O günden beri ölçüm kodu değişince gerçek ağda da deniyorum.

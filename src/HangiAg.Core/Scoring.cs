@@ -36,6 +36,7 @@ public static class Scoring
     private static Verdict Game(Measurement m)
     {
         if (m.Internet is not { } p) return Verdict.None;
+        if (!p.Answered) return new Verdict(0, Grade.Bad, "İnternetten hiç yanıt gelmedi.");
         // The long tails keep "bad" and "hopeless" apart: my first real run had every network at 0.
         // The weakest part decides: a fast but jumpy line is still bad to play on.
         var parts = new[]

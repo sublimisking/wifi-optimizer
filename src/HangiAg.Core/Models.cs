@@ -18,13 +18,15 @@ public sealed record AccessPoint(
 public sealed record PingStats(double Median, double P95, double LossPct, int Samples)
 {
     public double Jitter => P95 - Median;
+    /// <summary>False when every packet was lost: then there is no latency to speak of.</summary>
+    public bool Answered => LossPct < 100;
 
     /// <summary>null entries are lost packets. No samples at all gives null.</summary>
     public static PingStats? From(IReadOnlyList<int?> samples)
     {
         if (samples.Count == 0) return null;
         var ok = samples.Where(s => s.HasValue).Select(s => (double)s!.Value).Order().ToList();
-        if (ok.Count == 0) return new PingStats(1000, 1000, 100, samples.Count);
+        if (ok.Count == 0) return new PingStats(0, 0, 100, samples.Count);
         return new PingStats(
             Percentile(ok, 0.5), Percentile(ok, 0.95),
             100.0 * (samples.Count - ok.Count) / samples.Count, samples.Count);
@@ -67,7 +69,7 @@ public sealed record Measurement
     public bool Busy => BackgroundMbps >= BusyMbps;
 
     public double? LoadIncrease =>
-        LoadedPing is { } loaded && Internet is { } idle ? Math.Max(0, loaded - idle.Median) : null;
+        LoadedPing is { } loaded && Internet is { Answered: true } idle ? Math.Max(0, loaded - idle.Median) : null;
 
     /// <summary>Average of two runs of the same network, used when the first two are too close to call.</summary>
     public static Measurement Merge(Measurement a, Measurement b)
@@ -80,6 +82,7 @@ public sealed record Measurement
             Gateway = Avg(a.Gateway, b.Gateway),
             Repeater = Avg(a.Repeater, b.Repeater),
             LoadedPing = Avg(a.LoadedPing, b.LoadedPing),
+            BackgroundMbps = Math.Max(a.BackgroundMbps, b.BackgroundMbps), // one dirty half spoils the average
             Down = Avg(a.Down, b.Down),
             Up = Avg(a.Up, b.Up),
         };
@@ -93,5 +96,7 @@ public sealed record Measurement
 
     private static PingStats? Avg(PingStats? a, PingStats? b) =>
         a is null ? b : b is null ? a
+        : !a.Answered ? b with { LossPct = (a.LossPct + b.LossPct) / 2 }
+        : !b.Answered ? a with { LossPct = (a.LossPct + b.LossPct) / 2 }
         : new PingStats((a.Median + b.Median) / 2, (a.P95 + b.P95) / 2, (a.LossPct + b.LossPct) / 2, a.Samples + b.Samples);
 }

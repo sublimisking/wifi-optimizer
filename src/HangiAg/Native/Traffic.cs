@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace HangiAg.Native;
 
-public sealed record TrafficReport(double Mbps, string? Program, int Pid)
+public sealed record TrafficReport(double Mbps, string? Program, int Pid, DateTime Started = default)
 {
     public bool Busy => Mbps >= HangiAg.Core.Measurement.BusyMbps;
 }
@@ -31,21 +31,28 @@ public static partial class Traffic
         if (mbps < HangiAg.Core.Measurement.BusyMbps) return new TrafficReport(mbps, null, 0);
 
         // Windows shows bytes per program only to administrators. Among programs with open internet
-        // connections, the one moving the most data right now is a good guess, and it is shown as one.
+        // connections, the one moving the most data outside of files is a good guess, and it is shown as one.
+        // Socket traffic counts as "other" I/O: Steam showed 18.6 Mbit/s there while the card received 20.2.
         var after = await Task.Run(Activity, ct);
         var top = after.Where(p => before.ContainsKey(p.Key))
             .Select(p => (Pid: p.Key, Moved: p.Value - before[p.Key]))
             .OrderByDescending(p => p.Moved).FirstOrDefault();
         var enough = top.Pid != 0 && top.Moved * 8 / 1e6 / clock.Elapsed.TotalSeconds >= mbps * 0.3;
-        return enough ? new TrafficReport(mbps, NameOf(top.Pid), top.Pid) : new TrafficReport(mbps, null, 0);
+        try
+        {
+            if (enough) return new TrafficReport(mbps, NameOf(top.Pid), top.Pid, StartOf(top.Pid));
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { } // it just ended
+        return new TrafficReport(mbps, null, 0);
     }
 
     /// <summary>Asks the program to close the way its own window would. Never kills it.</summary>
-    public static bool AskToClose(int pid)
+    public static bool AskToClose(TrafficReport report)
     {
         try
         {
-            using var p = Process.GetProcessById(pid);
+            using var p = Process.GetProcessById(report.Pid);
+            if (p.StartTime != report.Started) return false; // the number now belongs to another program
             if (p.ProcessName.Equals("steam", StringComparison.OrdinalIgnoreCase) && p.MainModule?.FileName is { } exe)
             {
                 using var _ = Process.Start(new ProcessStartInfo(exe) { ArgumentList = { "-shutdown" }, UseShellExecute = false });
@@ -57,6 +64,12 @@ public static partial class Traffic
         {
             return false;
         }
+    }
+
+    private static DateTime StartOf(int pid)
+    {
+        using var p = Process.GetProcessById(pid);
+        return p.StartTime;
     }
 
     private static string NameOf(int pid)
@@ -80,7 +93,7 @@ public static partial class Traffic
             if (pid == Environment.ProcessId) continue;
             var h = OpenProcess(0x1000, 0, pid); // PROCESS_QUERY_LIMITED_INFORMATION
             if (h == 0) continue;
-            if (GetProcessIoCounters(h, out var io) != 0) result[pid] = io.ReadBytes + io.WriteBytes + io.OtherBytes;
+            if (GetProcessIoCounters(h, out var io) != 0) result[pid] = io.OtherBytes;
             CloseHandle(h);
         }
         return result;

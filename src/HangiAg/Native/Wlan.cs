@@ -55,8 +55,8 @@ public sealed partial class Wlan : IDisposable
     public Link? Current()
     {
         var code = WlanQueryInterface(_handle, in _card, CurrentConnection, 0, out _, out var p, 0);
-        if (code == 5) throw new WlanException(code);
-        if (code != 0) return null;
+        if (code == 5023) return null; // ERROR_INVALID_STATE: not connected
+        Check(code);
         try
         {
             if (Marshal.ReadInt32(p) != Connected) return null;
@@ -86,7 +86,7 @@ public sealed partial class Wlan : IDisposable
             {
                 var e = list + 8 + i * 360;
                 var ssid = Ssid(e);
-                if (ssid.Length == 0) continue; // hidden network
+                if (Raw(e).All(x => x == 0)) continue; // hidden network
                 int offset = Marshal.ReadInt32(e, 352), size = Marshal.ReadInt32(e, 356);
                 var ies = Array.Empty<byte>();
                 if (offset >= 0 && size > 0 && e - list + offset + size <= total)
@@ -98,14 +98,14 @@ public sealed partial class Wlan : IDisposable
                 var mac = Mac(e + 40);
                 found[mac] = new AccessPoint(
                     ssid, mac, Marshal.ReadInt32(e, 60), Marshal.ReadInt32(e, 56), Marshal.ReadInt32(e, 92) / 1000,
-                    Marshal.ReadInt32(e, 52), stations, use, profiles.GetValueOrDefault(ssid, []));
+                    Marshal.ReadInt32(e, 52), stations, use, profiles.GetValueOrDefault(Convert.ToHexString(Raw(e)), []));
             }
             return [.. found.Values];
         }
         finally { WlanFreeMemory(list); }
     }
 
-    /// <summary>Profile names by network name. One network can have several, for example "Ev" and "Ev 2".</summary>
+    /// <summary>Profile names by the exact bytes of the network name, because different bytes can look the same as text. One network can have several, for example "Ev" and "Ev 2".</summary>
     private Dictionary<string, List<string>> SavedProfiles()
     {
         Check(WlanGetAvailableNetworkList(_handle, in _card, 0, 0, out var list));
@@ -117,7 +117,7 @@ public sealed partial class Wlan : IDisposable
                 var e = list + 8 + i * 628;
                 var profile = Marshal.PtrToStringUni(e)!;
                 if (profile.Length == 0) continue;
-                var ssid = Ssid(e + 512);
+                var ssid = Convert.ToHexString(Raw(e + 512));
                 if (!result.TryGetValue(ssid, out var names)) result[ssid] = names = [];
                 if (names.Contains(profile)) continue;
                 var inUse = (Marshal.ReadInt32(e, 620) & 1) != 0;
@@ -155,12 +155,14 @@ public sealed partial class Wlan : IDisposable
         }
     }
 
-    private static string Ssid(nint p)
+    private static byte[] Raw(nint p)
     {
         var bytes = new byte[Math.Clamp(Marshal.ReadInt32(p), 0, 32)];
         Marshal.Copy(p + 4, bytes, 0, bytes.Length);
-        return Encoding.UTF8.GetString(bytes).Trim('\0');
+        return bytes;
     }
+
+    private static string Ssid(nint p) => Radio.DisplayName(Encoding.UTF8.GetString(Raw(p)));
 
     private static string Mac(nint p)
     {

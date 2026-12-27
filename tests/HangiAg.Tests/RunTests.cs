@@ -8,11 +8,14 @@ internal sealed class FakeWifi(string start) : IWifi
     public string At = start;
     public readonly List<string> Visits = [];
     public readonly HashSet<string> BrokenProfiles = [];
-    public Link? Current() => new("p-" + At, At, At, 80, 100, 100);
+    public bool Unknown;
+    public int Failures;
+    public Link? Current() => Unknown ? throw new InvalidOperationException("bilinmiyor") : new("p-" + At, At, At, 80, 100, 100);
 
     public Task<bool> ConnectAsync(string profile, string? bssid, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (Failures-- > 0) throw new InvalidOperationException("kart meşgul");
         if (BrokenProfiles.Contains(profile)) return Task.FromResult(false);
         At = bssid ?? profile;
         Visits.Add(At);
@@ -43,6 +46,7 @@ public class FindModemTests
     [InlineData("192.168.1.1", "192.168.1.1", "203.0.113.1", "203.0.113.2")] // straight on the modem
     [InlineData("192.168.1.1", "192.168.50.1", "192.168.1.1", "203.0.113.1")] // repeater with its own network
     [InlineData("192.168.1.1", "192.168.50.1", null, "192.168.1.1")] // one step stayed silent
+    [InlineData("192.168.1.1", "192.168.1.1", "10.20.30.1", "203.0.113.1")] // the provider's own private hop is not a modem
     [InlineData("192.168.50.1", "192.168.50.1", null, null)] // silent path: keep the gateway
     public async Task Looks_past_a_repeater(string expected, string first, string? second, string? third) =>
         Assert.Equal(expected, (await Meter.FindModemAsync(new FakePinger(first, second, third), IPAddress.Parse(first))).ToString());
@@ -74,6 +78,41 @@ public class TestRunnerTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => new TestRunner(wifi, meter).RunAsync(Three, Usage.Game, Quiet, cts.Token));
         Assert.Equal("a", wifi.At);
+    }
+
+    [Fact]
+    public async Task Cancel_at_the_very_end_still_goes_back()
+    {
+        using var cts = new CancellationTokenSource();
+        var wifi = new FakeWifi("a");
+        var step = new Now(s => { if (s.StartsWith("En iyisine")) cts.Cancel(); });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new TestRunner(wifi, new FakeMeter(ap => Make.M(ap.Bssid, PingOf(ap)))).RunAsync(Three, Usage.Game, step, cts.Token));
+        Assert.Equal("a", wifi.At);
+    }
+
+    private sealed class Now(Action<string> act) : IProgress<string>
+    {
+        public void Report(string value) => act(value);
+    }
+
+    [Fact]
+    public async Task Does_not_leave_when_the_starting_network_is_unknown()
+    {
+        var wifi = new FakeWifi("a") { Unknown = true };
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new TestRunner(wifi, new FakeMeter(ap => Make.M(ap.Bssid))).RunAsync(Three, Usage.Game, Quiet, default));
+        Assert.Empty(wifi.Visits);
+    }
+
+    [Fact]
+    public async Task Returning_tells_the_truth()
+    {
+        var origin = new Link("p-a", "a", "a", 80, 1, 1);
+        var busy = new FakeWifi("b") { Failures = 1 };
+        Assert.True(await new TestRunner(busy, new FakeMeter(_ => Make.M())).ReturnAsync(origin, Quiet));
+        var gone = new FakeWifi("b") { BrokenProfiles = { "p-a" } };
+        Assert.False(await new TestRunner(gone, new FakeMeter(_ => Make.M())).ReturnAsync(origin, Quiet));
     }
 
     [Fact]
@@ -123,7 +162,6 @@ public class TestRunnerTests
 internal sealed class FakeTuner(params Tweak[] tweaks) : ITuner
 {
     public readonly Dictionary<string, string> Now = tweaks.ToDictionary(t => t.Keyword, t => t.Old);
-    public IReadOnlyList<Tweak> Options(AccessPoint ap) => tweaks;
     public Task ApplyAsync(string keyword, string value, CancellationToken ct)
     {
         Now[keyword] = value;
@@ -143,7 +181,7 @@ public class OptimizerTests
         var tuner = new FakeTuner(Tweak);
         var calls = 0;
         var runner = new TestRunner(new FakeWifi("a"), new FakeMeter(_ => measure(++calls)));
-        var trials = await new Optimizer(runner, tuner).RunAsync(Ap, baseline ?? Slow, Usage.Game, Quiet, default);
+        var trials = await new Optimizer(runner, tuner).RunAsync(Ap, [Tweak], baseline ?? Slow, Usage.Game, Quiet, default);
         return (Assert.Single(trials), tuner);
     }
 
@@ -177,8 +215,25 @@ public class OptimizerTests
         var tuner = new FakeTuner(Tweak);
         using var cts = new CancellationTokenSource();
         var runner = new TestRunner(new FakeWifi("a"), new FakeMeter(_ => { cts.Cancel(); throw new OperationCanceledException(cts.Token); }));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Optimizer(runner, tuner).RunAsync(Ap, Slow, Usage.Game, Quiet, cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Optimizer(runner, tuner).RunAsync(Ap, [Tweak], Slow, Usage.Game, Quiet, cts.Token));
         Assert.Equal("2", tuner.Now["K"]);
+    }
+
+    [Fact]
+    public async Task Cancel_also_takes_back_settings_that_already_won()
+    {
+        var second = new Tweak("L", "5", "6", "ikinci");
+        var tuner = new FakeTuner(Tweak, second);
+        using var cts = new CancellationTokenSource();
+        var calls = 0;
+        var runner = new TestRunner(new FakeWifi("a"), new FakeMeter(_ =>
+        {
+            if (++calls <= 2) return Make.M("a", ping: 20);
+            cts.Cancel();
+            throw new OperationCanceledException(cts.Token);
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Optimizer(runner, tuner).RunAsync(Ap, [Tweak, second], Slow, Usage.Game, Quiet, cts.Token));
+        Assert.Equal(("2", "5"), (tuner.Now["K"], tuner.Now["L"]));
     }
 
     [Fact]

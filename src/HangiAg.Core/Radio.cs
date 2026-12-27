@@ -13,6 +13,11 @@ public static class Radio
         _ => ("", 0),
     };
 
+    /// <summary>Anyone nearby can name a network anything. Line breaks and text direction tricks do not reach the screen.</summary>
+    public static string DisplayName(string raw) => string.Concat(raw.Select(c =>
+        char.IsControl(c) || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.Format
+            or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator ? '\uFFFD' : c));
+
     public static string Generation(int phy) => phy switch
     {
         7 => "Wi-Fi 4",

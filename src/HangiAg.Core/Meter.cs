@@ -68,7 +68,7 @@ public sealed class Meter(ILinkInfo link, Func<Route, IPinger> pinger, Func<Rout
         {
             Bssid = ap.Bssid, Name = ap.Name, At = DateTime.Now,
             Internet = PingStats.From(await internet), Gateway = PingStats.From(await gateway),
-            LoadedPing = loadedStats?.Median, Down = down, Up = up,
+            LoadedPing = loadedStats is { Answered: true } ? loadedStats.Median : null, Down = down, Up = up,
             Repeater = PingStats.From(await repeater), BackgroundMbps = background,
             Signal = fresh.Signal, Rssi = fresh.Rssi, LinkDown = now.LinkDown, LinkUp = now.LinkUp,
         };
@@ -76,7 +76,8 @@ public sealed class Meter(ILinkInfo link, Func<Route, IPinger> pinger, Func<Rout
 
     /// <summary>
     /// A repeater can run its own network and call itself the gateway. Pinging it says nothing about the way to
-    /// the real modem, so follow the path while the addresses are still private ones.
+    /// the real modem, so follow the path while the addresses still look like a home.
+    /// Only 192.168.x.x counts: providers use the other private ranges inside their own networks.
     /// </summary>
     public static async Task<IPAddress> FindModemAsync(IPinger ping, IPAddress gateway)
     {
@@ -85,16 +86,16 @@ public sealed class Meter(ILinkInfo link, Func<Route, IPinger> pinger, Func<Rout
         {
             var hop = await ping.HopAsync(InternetTarget, step, 1000) ?? await ping.HopAsync(InternetTarget, step, 1000);
             if (hop is null) continue; // a busy line loses these too, the next step may still answer
-            if (!IsPrivate(hop)) break;
+            if (!IsHome(hop)) break;
             modem = hop;
         }
         return modem;
     }
 
-    private static bool IsPrivate(IPAddress a)
+    private static bool IsHome(IPAddress a)
     {
         var b = a.GetAddressBytes();
-        return b.Length == 4 && (b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] is >= 16 and < 32);
+        return b.Length == 4 && b[0] == 192 && b[1] == 168;
     }
 
     /// <summary>Name lookup would otherwise eat into the measured seconds.</summary>
