@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 
-namespace HangiAg.Core;
+namespace WifiOptimizer.Core;
 
 /// <summary>
 /// Runs for a fixed time, not a fixed size: on my worst network a 200 KB upload did not finish in 20 seconds.

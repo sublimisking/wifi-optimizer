@@ -5,10 +5,10 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using HangiAg.Core;
-using HangiAg.Native;
+using WifiOptimizer.Core;
+using WifiOptimizer.Native;
 
-namespace HangiAg;
+namespace WifiOptimizer;
 
 public sealed record RowView(string Bssid, string Name, string Mark, bool Included, string GradeText, Brush GradeFg, string Numbers, string Air)
 {

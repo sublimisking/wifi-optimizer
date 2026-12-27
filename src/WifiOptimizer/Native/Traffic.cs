@@ -4,11 +4,11 @@ using System.IO;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 
-namespace HangiAg.Native;
+namespace WifiOptimizer.Native;
 
 public sealed record TrafficReport(double Mbps, string? Program, int Pid, DateTime Started = default)
 {
-    public bool Busy => Mbps >= HangiAg.Core.Measurement.BusyMbps;
+    public bool Busy => Mbps >= WifiOptimizer.Core.Measurement.BusyMbps;
 }
 
 /// <summary>
@@ -28,7 +28,7 @@ public static partial class Traffic
         var clock = Stopwatch.StartNew();
         await Task.Delay(2500, ct);
         var mbps = Math.Max(0, ReceivedBytes(card) - bytes) * 8 / 1e6 / clock.Elapsed.TotalSeconds;
-        if (mbps < HangiAg.Core.Measurement.BusyMbps) return new TrafficReport(mbps, null, 0);
+        if (mbps < WifiOptimizer.Core.Measurement.BusyMbps) return new TrafficReport(mbps, null, 0);
 
         // Windows shows bytes per program only to administrators. Among programs with open internet
         // connections, the one moving the most data outside of files is a good guess, and it is shown as one.

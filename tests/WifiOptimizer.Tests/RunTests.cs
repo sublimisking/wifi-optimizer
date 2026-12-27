@@ -1,7 +1,7 @@
 using System.Net;
-using HangiAg.Core;
+using WifiOptimizer.Core;
 
-namespace HangiAg.Tests;
+namespace WifiOptimizer.Tests;
 
 internal sealed class FakePinger(params string?[] path) : IPinger
 {

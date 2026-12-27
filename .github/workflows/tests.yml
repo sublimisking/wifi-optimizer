@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore tests/HangiAg.Tests --locked-mode
-      - run: dotnet restore src/HangiAg
-      - run: dotnet test tests/HangiAg.Tests --no-restore
-      - run: dotnet build src/HangiAg --no-restore
+      - run: dotnet restore tests/WifiOptimizer.Tests --locked-mode
+      - run: dotnet restore src/WifiOptimizer
+      - run: dotnet test tests/WifiOptimizer.Tests --no-restore
+      - run: dotnet build src/WifiOptimizer --no-restore

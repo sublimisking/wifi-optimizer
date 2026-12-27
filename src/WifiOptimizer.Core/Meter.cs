@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 
-namespace HangiAg.Core;
+namespace WifiOptimizer.Core;
 
 public interface IPinger
 {

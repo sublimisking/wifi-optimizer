@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
-using HangiAg.Core;
+using WifiOptimizer.Core;
 
-namespace HangiAg.Native;
+namespace WifiOptimizer.Native;
 
 public sealed class WlanException(int code) : Win32Exception(code)
 {

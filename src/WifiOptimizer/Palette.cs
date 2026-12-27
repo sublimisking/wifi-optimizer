@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-namespace HangiAg;
+namespace WifiOptimizer;
 
 public static class Palette
 {

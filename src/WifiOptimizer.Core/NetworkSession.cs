@@ -1,4 +1,4 @@
-namespace HangiAg.Core;
+namespace WifiOptimizer.Core;
 
 public sealed record Link(string Profile, string Ssid, string Bssid, int Signal, double LinkDown, double LinkUp);
 

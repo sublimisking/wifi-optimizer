@@ -1,8 +1,8 @@
 using System.IO;
 using System.Text.Json;
-using HangiAg.Core;
+using WifiOptimizer.Core;
 
-namespace HangiAg;
+namespace WifiOptimizer;
 
 public sealed class Settings
 {
@@ -15,7 +15,7 @@ public sealed class Settings
 public static class Store
 {
     public static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HangiAg");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WifiOptimizer");
 
     private static string PathOf(string name) => Path.Combine(Folder, name);
 

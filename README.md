@@ -1,11 +1,13 @@
-# Hangi Ağ
+<img src="src/WifiOptimizer/Assets/icon.png" width="96" alt="">
+
+# Wi-Fi Optimizer
 
 Bizim evde bir modem ve ona kablosuz bağlı birkaç güçlendirici var. Hepsi listede güçlü görünüyor, ama biri oyunda takılıyor, öbüründe film donuyor. Hangisine bağlanacağımı bilmediğim için bu uygulamayı yaptım. Ağlara sırayla bağlanıp ölçüyor ve yapacağım işe göre en iyisinde kalıyor.
 
 Windows 10 veya 11 ile [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) gerekiyor. Ağlar Windows'ta kayıtlıysa yeterli, uygulama Wi-Fi şifresi sormuyor.
 
 ```
-dotnet publish src/HangiAg -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:PublishReadyToRun=true -p:DebugType=none -o dist
+dotnet publish src/WifiOptimizer -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:PublishReadyToRun=true -p:DebugType=none -o dist
 ```
 
 ## Ne yapıyor
@@ -36,10 +38,14 @@ Bilgisayarda arkada bir indirme varsa ölçümden önce durup haber verir.
 
 ## Gizlilik ve yetki
 
-Ayarlar, geçmiş ve günlük `%LOCALAPPDATA%\HangiAg` klasöründe kalıyor. Dışarıya ping ve Cloudflare hız testi trafiği gidiyor, ağ adı gitmiyor. Modem adresi, şifre ya da başka bir ev bilgisi kodda yok.
+Ayarlar, geçmiş ve günlük `%LOCALAPPDATA%\WifiOptimizer` klasöründe kalıyor. Dışarıya ping ve Cloudflare hız testi trafiği gidiyor, ağ adı gitmiyor. Modem adresi, şifre ya da başka bir ev bilgisi kodda yok.
 
 Uygulama normal yetkiyle çalışır. Yalnız kart ayarı değişirken Windows izin ister ve ayrı bir yardımcı açılır. Bu yardımcı dört ayar adı ve tek haneli değer dışında bir şey kabul etmiyor. Eski ayarlar değişiklikten önce diske yazılır, yazılamazsa kart ayarına dokunulmaz. Yardımcı aynı exe olduğu için exe'yi başkasının değiştirebileceği bir klasöre koyma.
 
 ## Yapay zekâ
 
-Kodu ve testleri Claude Code ile yazdım. Ne ölçüleceğine, işlerin ayrı notlanmasına ve ekrana ben karar verdim. Ajanın uyduğu kurallar [AGENTS.md](AGENTS.md) dosyasında. Yayından önce kodu başka bir model (GPT-6.3 Astra) iki kez denetledi, ikisinde de reddetti. En ciddi bulgusu, optimize yarıda kesilince bilgisayarın başladığı ağa dönmemesiydi. Yamalar yetmeyince geri dönüşün tamamını tek bir sınıfa (`NetworkSession`) topladım. Bulduğu durumların çoğu şimdi test. Testler yeşilken gerçek ağdaki ilk deneme, hız testinin hiç bağlanamadığını ve bunu 0 diye gösterdiğini ortaya çıkardı. O günden beri ölçüm kodu değişince gerçek ağda da deniyorum.
+Kodu ve testleri Claude Code ile yazdım. Ne ölçüleceğine, işlerin ayrı notlanmasına ve ekrana ben karar verdim. Ajanın uyduğu kurallar [AGENTS.md](AGENTS.md) dosyasında. Yayından önce kodu başka bir model (GPT-6.3 Astra) üç tur denetledi, üçünde de reddetti. En ciddi bulgusu, optimize yarıda kesilince bilgisayarın başladığı ağa dönmemesiydi. Yamalar yetmeyince geri dönüşün tamamını tek bir sınıfa (`NetworkSession`) topladım. Son turda güvenlik ve geri dönüş açığı kalmamıştı, ekrandaki beş yanıltıcı bilgiyi düzelttim. O son düzeltmeler yeniden denetlenmedi. Testler yeşilken gerçek ağdaki ilk deneme, hız testinin hiç bağlanamadığını ve bunu 0 diye gösterdiğini ortaya çıkardı. O günden beri ölçüm kodu değişince gerçek ağda da deniyorum.
+
+## Lisans
+
+MIT, [LICENSE](LICENSE).

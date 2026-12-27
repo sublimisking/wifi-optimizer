@@ -1,6 +1,6 @@
-using HangiAg.Core;
+using WifiOptimizer.Core;
 
-namespace HangiAg.Tests;
+namespace WifiOptimizer.Tests;
 
 public static class Make
 {

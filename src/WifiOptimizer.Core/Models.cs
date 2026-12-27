@@ -1,4 +1,4 @@
-namespace HangiAg.Core;
+namespace WifiOptimizer.Core;
 
 public enum Usage { Game, Download, Video, General }
 

@@ -1,13 +1,13 @@
-# Hangi Ağ
+# Wi-Fi Optimizer
 
 Evdeki Wi-Fi ağlarını tek tek ölçüp seçilen işe göre en iyisine bağlanan Windows uygulaması. C#, .NET 10, WPF.
 
-- `src/HangiAg.Core`: ölçüm, puan, tavsiye, test sırası. Windows'a bağlı kod girmez.
-- `src/HangiAg`: Windows Wi-Fi ve ping çağrıları (`Native/`), pencere, kayıt.
-- `tests/HangiAg.Tests`: çekirdeğin testleri, yerel sahte sunucuyla.
+- `src/WifiOptimizer.Core`: ölçüm, puan, tavsiye, test sırası. Windows'a bağlı kod girmez.
+- `src/WifiOptimizer`: Windows Wi-Fi ve ping çağrıları (`Native/`), pencere, kayıt.
+- `tests/WifiOptimizer.Tests`: çekirdeğin testleri, yerel sahte sunucuyla.
 
-Test: `dotnet test tests/HangiAg.Tests`
-Exe: `dotnet publish src/HangiAg -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:PublishReadyToRun=true -p:DebugType=none -o dist`
+Test: `dotnet test tests/WifiOptimizer.Tests`
+Exe: `dotnet publish src/WifiOptimizer -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:PublishReadyToRun=true -p:DebugType=none -o dist`
 
 ## Kurallar
 - Wi-Fi şifresi okunmaz, sorulmaz, yazılmaz. Yalnız Windows'ta kayıtlı profillerle bağlanılır.

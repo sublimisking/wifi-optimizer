@@ -1,4 +1,4 @@
-namespace HangiAg.Core;
+namespace WifiOptimizer.Core;
 
 /// <summary>Says where the problem probably is and what to try. Each line carries the number it rests on.</summary>
 public static class Advice

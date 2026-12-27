@@ -4,9 +4,9 @@ using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using HangiAg.Core;
+using WifiOptimizer.Core;
 
-namespace HangiAg.Native;
+namespace WifiOptimizer.Native;
 
 /// <summary>Joins networks and finds the address the Wi-Fi card got there.</summary>
 public sealed class WindowsWifi(Wlan wlan) : IWifi, ILinkInfo
@@ -173,7 +173,7 @@ public static class WifiHttp
             },
         };
         var client = new HttpClient(handler);
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("HangiAg/0.1");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("WifiOptimizer/0.1");
         return client;
     }
 

@@ -1,8 +1,8 @@
 using System.Windows;
-using HangiAg.Core;
-using HangiAg.Native;
+using WifiOptimizer.Core;
+using WifiOptimizer.Native;
 
-namespace HangiAg;
+namespace WifiOptimizer;
 
 public partial class App : Application
 {
@@ -22,14 +22,14 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             Store.Log("Beklenmeyen hata: " + args.Exception);
-            MessageBox.Show("Beklenmeyen bir hata oldu: " + args.Exception.Message + "\n\nAyrıntı: " + Store.Folder, "Hangi Ağ");
+            MessageBox.Show("Beklenmeyen bir hata oldu: " + args.Exception.Message + "\n\nAyrıntı: " + Store.Folder, "Wi-Fi Optimizer");
             args.Handled = true;
         };
         // Two copies would pull the Wi-Fi card in different directions.
-        _only = new Mutex(true, @"Local\HangiAg", out var first);
+        _only = new Mutex(true, @"Local\WifiOptimizer", out var first);
         if (!first)
         {
-            MessageBox.Show("Hangi Ağ zaten açık.", "Hangi Ağ");
+            MessageBox.Show("Wi-Fi Optimizer zaten açık.", "Wi-Fi Optimizer");
             Shutdown();
             return;
         }

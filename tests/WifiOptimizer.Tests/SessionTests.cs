@@ -1,6 +1,6 @@
-using HangiAg.Core;
+using WifiOptimizer.Core;
 
-namespace HangiAg.Tests;
+namespace WifiOptimizer.Tests;
 
 /// <summary>A whole home on paper: networks, card, disk and user, each able to fail at a chosen moment.</summary>
 internal sealed class FakeHome : IWifi, IMeter, ITuner, IUndoStore

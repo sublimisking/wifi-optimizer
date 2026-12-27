@@ -5,10 +5,10 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using HangiAg.Core;
+using WifiOptimizer.Core;
 using Microsoft.Win32;
 
-namespace HangiAg.Native;
+namespace WifiOptimizer.Native;
 
 /// <summary>
 /// The few Wi-Fi card settings this app may touch. Reading needs no rights. Writing happens in a second,
@@ -115,7 +115,7 @@ public sealed partial class ElevatedTuner(Guid card, WindowsWifi wifi) : ITuner,
     /// <summary>False when the user said no to the Windows question.</summary>
     public async Task<bool> StartAsync(CancellationToken ct)
     {
-        var name = "HangiAg-" + Guid.NewGuid().ToString("N");
+        var name = "WifiOptimizer-" + Guid.NewGuid().ToString("N");
         var rights = new PipeSecurity();
         rights.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.FullControl, AccessControlType.Allow));
         _pipe = NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, rights);

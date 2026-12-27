@@ -1,4 +1,4 @@
-namespace HangiAg.Core;
+namespace WifiOptimizer.Core;
 
 public sealed record Verdict(int Score, Grade Grade, string Reason)
 {

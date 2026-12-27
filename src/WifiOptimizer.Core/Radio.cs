@@ -1,4 +1,4 @@
-namespace HangiAg.Core;
+namespace WifiOptimizer.Core;
 
 /// <summary>Facts read from the beacon, plus the estimate shown before a network is really measured.</summary>
 public static class Radio
