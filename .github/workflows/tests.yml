@@ -1,0 +1,19 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore tests/HangiAg.Tests --locked-mode
+      - run: dotnet restore src/HangiAg --locked-mode
+      - run: dotnet test tests/HangiAg.Tests --no-restore
+      - run: dotnet build src/HangiAg --no-restore

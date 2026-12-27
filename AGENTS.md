@@ -1,0 +1,21 @@
+# Hangi Ağ
+
+Evdeki Wi-Fi ağlarını tek tek ölçüp seçilen işe göre en iyisine bağlanan Windows uygulaması. C#, .NET 10, WPF.
+
+- `src/HangiAg.Core`: ölçüm, puan, tavsiye, test sırası. Windows'a bağlı kod girmez.
+- `src/HangiAg`: Windows Wi-Fi ve ping çağrıları (`Native/`), pencere, kayıt.
+- `tests/HangiAg.Tests`: çekirdeğin testleri, yerel sahte sunucuyla.
+
+Test: `dotnet test tests/HangiAg.Tests`
+Exe: `dotnet publish src/HangiAg -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:PublishReadyToRun=true -p:DebugType=none -o dist`
+
+## Kurallar
+- Wi-Fi şifresi okunmaz, sorulmaz, yazılmaz. Yalnız Windows'ta kayıtlı profillerle bağlanılır.
+- Gerçek ağ adı, modem adresi ya da şifre repoya girmez, testlerde uydurma adlar kullanılır.
+- Yönetici yardımcısı (`CardSettings`) yalnız `Known` listesindeki ayarları yazar. Listeye serbest metin alan ayar eklenmez.
+- Bilgisayarda indirme varken alınan ölçümle ayar tutulmaz, teşhis yazılmaz.
+- Her hata ve iptal yolu başlangıçtaki ağa döner. Bu davranışın testi silinmez.
+- Ölçülemeyen değer `null` kalır, 0 gösterilmez.
+- `netsh` çıktısı okunmaz, dili Windows'a göre değişir.
+- Ölçüm ve bağlantı kodu değişince gerçek ağda da dene. İlk sürümün hataları testlerde görünmedi.
+- Arayüz Türkçe, kod ve yorumlar İngilizce.
