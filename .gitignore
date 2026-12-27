@@ -1,0 +1,13 @@
+bin/
+obj/
+dist/
+.vs/
+TestResults/
+
+# Home network data never belongs here
+.env
+.env.*
+*.local.json
+ayarlar.json
+gecmis.jsonl
+gunluk.txt
