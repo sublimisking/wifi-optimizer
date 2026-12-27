@@ -1,0 +1,172 @@
+<Window x:Class="HangiAg.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Hangi Ağ" Width="1080" Height="880" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        Background="{DynamicResource Page}" Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel Margin="28,22,28,28">
+
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button x:Name="MeasureButton" Content="Yalnız ölç" Click="OnMeasure" Margin="0,0,10,0" ToolTip="Ağları ölçer ve en iyisine bağlanır"/>
+          <Button x:Name="OptimizeButton" Content="Optimize et" Click="OnOptimize" Style="{StaticResource Primary}" ToolTip="Ölçer, en iyisine bağlanır, sonra Wi-Fi kartının ayarlarını dener"/>
+          <Button x:Name="StopButton" Content="Durdur" Click="OnStop" Style="{StaticResource Primary}" Visibility="Collapsed" MinWidth="120"/>
+        </StackPanel>
+        <Border Background="{DynamicResource Panel}" CornerRadius="10" Padding="4" HorizontalAlignment="Left">
+          <StackPanel x:Name="UsagePanel" Orientation="Horizontal" AutomationProperties.Name="Şimdi ne yapacaksın?">
+            <RadioButton GroupName="U" Tag="Game" Content="Oyun" Checked="OnUsage"/>
+            <RadioButton GroupName="U" Tag="Download" Content="Oyun indirme" Checked="OnUsage"/>
+            <RadioButton GroupName="U" Tag="Video" Content="Film, YouTube" Checked="OnUsage"/>
+            <RadioButton GroupName="U" Tag="General" Content="Genel" Checked="OnUsage"/>
+          </StackPanel>
+        </Border>
+      </DockPanel>
+
+      <TextBlock x:Name="StatusText" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="29" FontWeight="SemiBold"
+                 TextWrapping="Wrap" Margin="0,24,0,0" AutomationProperties.LiveSetting="Polite"/>
+      <TextBlock x:Name="StatusSub" Style="{StaticResource Sub}" FontSize="15" Margin="0,4,0,0"/>
+      <ProgressBar x:Name="Progress" Height="4" Margin="0,14,0,0" Visibility="Collapsed" BorderThickness="0"
+                   Background="{DynamicResource Raise}" Foreground="{DynamicResource Accent}"/>
+
+      <Border x:Name="BusyBox" Style="{StaticResource PanelBox}" BorderBrush="{DynamicResource Fair}" BorderThickness="1" Margin="0,18,0,0" Visibility="Collapsed">
+        <StackPanel>
+          <TextBlock x:Name="BusyTitle" Style="{StaticResource H}" TextWrapping="Wrap"/>
+          <TextBlock x:Name="BusyText" Style="{StaticResource Sub}" Margin="0,4,0,12"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="BusyClose" Style="{StaticResource Primary}" Click="OnBusyClose" Margin="0,0,10,0"/>
+            <Button x:Name="BusyAgain" Content="Durdurdum, devam et" Click="OnBusyAgain" Margin="0,0,10,0"/>
+            <Button Content="Yine de ölç" Click="OnBusyIgnore" Margin="0,0,10,0"/>
+            <Button Content="Vazgeç" Click="OnBusyCancel" Style="{StaticResource Quiet}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource PanelBox}" Margin="0,18,0,0">
+        <Grid x:Name="PathGrid"/>
+      </Border>
+
+      <Grid Margin="0,20,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="390"/>
+          <ColumnDefinition Width="20"/>
+          <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+
+        <StackPanel>
+          <DockPanel Margin="0,0,0,8">
+            <Button x:Name="ScanButton" DockPanel.Dock="Right" Content="Yeniden tara" Click="OnScan" Style="{StaticResource Quiet}"/>
+            <TextBlock Text="Ağlar" Style="{StaticResource H}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Padding="0" SelectionChanged="OnSelect"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                   PreviewMouseWheel="OnListWheel" AutomationProperties.Name="Ağlar">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}"/>
+                <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                      <Border x:Name="B" Background="{DynamicResource Panel}" CornerRadius="10" Padding="14,12" Margin="0,0,0,6"><ContentPresenter/></Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Raise}"/></Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel>
+                  <CheckBox IsChecked="{Binding Included, Mode=OneWay}" Click="OnInclude" VerticalAlignment="Center" Margin="0,0,12,0"
+                            AutomationProperties.Name="{Binding IncludeName}" ToolTip="İşaretliyse ölçülür"/>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding GradeText}" Foreground="{Binding GradeFg}" Style="{StaticResource Reading}"
+                             FontSize="17" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                  <StackPanel>
+                    <TextBlock TextWrapping="Wrap">
+                      <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="15"/>
+                      <Run Text="{Binding Mark, Mode=OneWay}" Foreground="{DynamicResource Accent}" FontSize="13"/>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Numbers}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding Air}" Style="{StaticResource Sub}" FontSize="12.5" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="OthersText" Style="{StaticResource Sub}" FontSize="12.5" Margin="2,2,0,0"/>
+          <Border Style="{StaticResource PanelBox}" Margin="0,14,0,0" Padding="16,14">
+            <StackPanel>
+              <TextBlock Text="Sinyal haritası" FontWeight="SemiBold"/>
+              <TextBlock Text="Ortaya yakın olan daha güçlü. Yönler gerçek değil." Style="{StaticResource Sub}" FontSize="12.5"/>
+              <Canvas x:Name="Radar" Width="260" Height="236" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2">
+          <Border x:Name="DetailBox" Style="{StaticResource PanelBox}" Visibility="Collapsed">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="ConnectButton" DockPanel.Dock="Right" Click="OnConnect" VerticalAlignment="Top"/>
+                <StackPanel>
+                  <TextBlock x:Name="DetailName" Style="{StaticResource H}"/>
+                  <TextBlock x:Name="DetailReason" Style="{StaticResource Sub}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <UniformGrid x:Name="JobPanel" Rows="1" Margin="-5,14,-5,0"/>
+              <ItemsControl x:Name="Cards" Margin="-14,12,-14,0" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="14,7" ToolTip="{Binding Hint}">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Style="{StaticResource Reading}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}"/>
+                        <TextBlock Text="{Binding Hint}" Style="{StaticResource Sub}" FontSize="12"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource PanelBox}" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock Text="Ne yapabilirsin?" Style="{StaticResource H}" Margin="0,0,0,4"/>
+              <ItemsControl x:Name="Tips" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" LineHeight="20" Margin="0,4"/></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel x:Name="TrialBox" Visibility="Collapsed" Margin="0,14,0,0">
+                <TextBlock Text="Denenen kart ayarları" FontWeight="SemiBold"/>
+                <ItemsControl x:Name="Trials" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,4,0,0"/></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <Button x:Name="UndoButton" Content="Kart ayarlarını eski haline döndür" Click="OnUndo" HorizontalAlignment="Left" Margin="0,14,0,0" Visibility="Collapsed"/>
+              <StackPanel x:Name="HistoryBox" Margin="0,16,0,0">
+                <TextBlock Text="Son ölçümler" FontWeight="SemiBold"/>
+                <ItemsControl x:Name="History" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Sub}" Margin="0,4,0,0"/></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="2,12,0,0"
+                     Text="Ping 1.1.1.1 adresine ölçülür, oyunun içinde gördüğün ping değildir. Ölçüm hızlı bir hatta ağ başına yüzlerce MB kullanabilir."/>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</Window>
