@@ -68,7 +68,7 @@ public static class Advice
         if (ok.Count == 0) return tips;
         if (ok.Count > 1 && ok.All(m => LocalPathBad(m) == true))
             tips.Add(ok.Any(RepeaterLegGood)
-                ? "Bütün ağlarda modeme giden yol kötü, ama bilgisayarın aradaki cihaza bağlantısı iyi. Yani bilgisayar sağlam, darboğaz modemin kablosuz tarafında: modemi yeniden başlat, 2,4 GHz kanalını değiştir, güçlendiriciyi kabloyla bağla."
+                ? "Bütün ağlarda modeme giden yol kötü, ama bilgisayarın aradaki cihaza bağlantısı iyi. Yani bilgisayar sağlam, gecikme aradaki cihazla modem arasında. Orası kablosuzsa cihazı modeme yaklaştır ya da kabloyla bağla. Kabloluysa hattı o an dolduran bir cihaz olabilir."
                 : "Ölçülen bütün ağlarda modeme giden yol kötü. Sorun bilgisayarın Wi-Fi kartında da olabilir: sürücüsünü güncelle, bilgisayarın yerini değiştirip tekrar ölç.");
         if (ok.All(m => Scoring.For(Usage.Game, m).Grade == Grade.Bad))
             tips.Add("Hiçbir ağ oyun için uygun değil. En kesin çözüm bilgisayara kablo çekmek; olmuyorsa güçlendiricileri kabloyla ya da bir mesh sistemiyle bağlamak.");

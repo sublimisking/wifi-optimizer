@@ -166,6 +166,19 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task A_gain_is_not_reported_before_it_is_final()
+    {
+        var home = KHelps(K, L);
+        var seen = new List<double>();
+        var session = new NetworkSession(home, home, home, home);
+        session.Measured += m => seen.Add(m.Internet!.Median);
+        var step = new Watch(s => { if (s == "Deneniyor: ikinci") home.Stop.Cancel(); });
+        var r = await session.RunAsync([FakeHome.Ap("a"), FakeHome.Ap("b")], Usage.Game, true, step, home.Stop.Token);
+        Assert.Equal(Outcome.Stopped, r.Outcome);
+        Assert.DoesNotContain(20, seen);
+    }
+
+    [Fact]
     public async Task Takes_back_a_lucky_first_run()
     {
         var home = new FakeHome().With(K);

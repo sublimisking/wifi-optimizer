@@ -134,10 +134,11 @@ public sealed class NetworkSession(IWifi wifi, IMeter meter, ITuner tuner, IUndo
         int restored = 0, pending = 0;
         bool tried = false, saveFailed = false;
         string? error = null;
+        Dictionary<Guid, Dictionary<string, string>>? remaining = null;
         try
         {
             origin = wifi.Current();
-            var all = store.Load();
+            var all = remaining = store.Load();
             if (!all.TryGetValue(tuner.Card, out var originals)) return Result(false);
             pending = originals.Count;
             if (!await tuner.StartAsync(CancellationToken.None)) return Result(true);
@@ -166,6 +167,16 @@ public sealed class NetworkSession(IWifi wifi, IMeter meter, ITuner tuner, IUndo
         catch (Exception e)
         {
             error = e.Message;
+        }
+        if (saveFailed && remaining != null)
+        {
+            // A stale record would later overwrite a choice made in Windows, so try once more.
+            try
+            {
+                store.Save(remaining);
+                saveFailed = false;
+            }
+            catch (Exception) { }
         }
         if (tried && origin != null) await ReturnAsync(origin, step);
         return Result(false);
@@ -288,8 +299,7 @@ public sealed class NetworkSession(IWifi wifi, IMeter meter, ITuner tuner, IUndo
             trials.Add(new Trial(tweak.Label, before, result is null ? null : Scoring.For(usage, result), kept, note));
             if (kept)
             {
-                baseline = result!;
-                Measured?.Invoke(baseline);
+                baseline = result!; // reported with the result, not now: it is only true if the session finishes
                 continue;
             }
             // Not caught here on purpose: when this fails the whole session goes back.

@@ -179,7 +179,11 @@ public partial class MainWindow : Window
         _run = null;
         BusyBox.Visibility = Progress.Visibility = StopButton.Visibility = Visibility.Collapsed;
         MeasureButton.Visibility = OptimizeButton.Visibility = Visibility.Visible;
-        if (result?.Best is { } best) _selected = best.Bssid;
+        if (result?.Best is { } best)
+        {
+            _selected = best.Bssid;
+            if (result.Trials.Any(t => t.Kept)) Keep(best);
+        }
         if (result != null)
             _trials = [.. result.Trials.Select(Describe), .. result.Note.Length > 0 ? new[] { result.Note } : []];
         ReadCurrent();
@@ -197,6 +201,7 @@ public partial class MainWindow : Window
             };
             var left = result.Pending > 0 ? $" {result.Pending} kart ayarı geri alınamadı, aşağıdaki düğmeyle yeniden dene." : "";
             Status(title, $"{result.Error} {Back(result.Origin, result.OnOrigin)}{left}".Trim());
+            if (result.Pending > 0 || !result.OnOrigin) _closeWhenDone = false; // this has to be read first
         }
         End();
     }
@@ -238,10 +243,13 @@ public partial class MainWindow : Window
         if (r.Error != null) Store.Log("Geri alma: " + r.Error);
         ReadCurrent();
         _trials = [];
+        var stale = r.SaveFailed ? " Kayıt dosyası güncellenemedi: geri alınan ayarlar da listede duruyor, yeniden basarsan bir daha yazılır." : "";
         if (r.Refused) Status("Ayarlar değişmedi", "Yönetici izni verilmedi.");
-        else if (r.Pending > 0) Status($"{r.Pending} kart ayarı geri alınamadı", $"{r.Restored} ayar geri alındı. Kalanın kaydı duruyor, yeniden deneyebilirsin. {Back(r.Origin, r.OnOrigin)}");
+        else if (r.Pending > 0) Status($"{r.Pending} kart ayarı geri alınamadı", $"{r.Restored} ayar geri alındı. Kalanın kaydı duruyor, yeniden deneyebilirsin. {Back(r.Origin, r.OnOrigin)}{stale}");
         else if (r.Restored == 0 && r.Error != null) Status("Kart ayarları geri alınamadı", r.Error);
-        else Status("Kart ayarları eski halinde", Back(r.Origin, r.OnOrigin) + (r.SaveFailed ? " Kayıt dosyası güncellenemedi, düğme bu yüzden duruyor." : ""));
+        else Status("Kart ayarları eski halinde", Back(r.Origin, r.OnOrigin) + stale);
+        if (r.Restored > 0) _results.Clear(); // measured with settings that are gone now
+        if (r.Pending > 0 || r.SaveFailed || !r.OnOrigin) _closeWhenDone = false;
         End();
     }
 
@@ -428,6 +436,7 @@ public partial class MainWindow : Window
     private static string Text(Grade g) => g switch { Grade.Good => "İyi", Grade.Fair => "Orta", Grade.Bad => "Kötü", _ => "Ölçülemedi" };
     private static string Key(Grade g) => g switch { Grade.Good => "Good", Grade.Fair => "Fair", Grade.Bad => "Bad", _ => "Muted" };
     private static string Mbit(double v) => v >= 10 ? $"{v:0}" : $"{v:0.0}";
+    private static string PingText(Measurement m) => m.Internet is { Answered: true } p ? $"{p.Median:0} ms" : "ping yanıtsız";
     private static string Mbit(Speed? s) => s is null ? "?" : Mbit(s.Average);
 
     private void Render()
@@ -461,7 +470,7 @@ public partial class MainWindow : Window
             !_settings.Skipped.Contains(a.Bssid),
             m is null ? $"~{Radio.Estimate(a)}" : v.Grade == Grade.Unknown ? "-" : $"{Text(v.Grade)} {v.Score}",
             Res(Key(v.Grade)),
-            m is null ? "Henüz ölçülmedi, puan tahmin" : m.Error ?? $"{m.Internet?.Median:0} ms, {Mbit(m.Down)} indirme, {Mbit(m.Up)} yükleme",
+            m is null ? "Henüz ölçülmedi, puan tahmin" : m.Error ?? $"{PingText(m)}, {Mbit(m.Down)} indirme, {Mbit(m.Up)} yükleme",
             $"Sinyal %{a.Signal}" + (speed > 0 ? $", bağlantı {speed:0} Mbit/s" : "") + (a.Stations is { } s ? $", {s} cihaz, kanal %{a.ChannelUse} dolu" : ""));
     }
 
@@ -630,7 +639,7 @@ public partial class MainWindow : Window
         TrialBox.Visibility = _trials.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         var past = _history.Where(h => h.Bssid == a.Bssid && h.Error is null).TakeLast(5).Reverse()
-            .Select(h => $"{h.At:dd.MM HH:mm}   {h.Internet?.Median:0} ms, {Mbit(h.Down)} indirme, {Mbit(h.Up)} yükleme{(h.Busy ? ", arkada indirme vardı" : "")}").ToList();
+            .Select(h => $"{h.At:dd.MM HH:mm}   {PingText(h)}, {Mbit(h.Down)} indirme, {Mbit(h.Up)} yükleme{(h.Busy ? ", arkada indirme vardı" : "")}").ToList();
         History.ItemsSource = past;
         HistoryBox.Visibility = past.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
